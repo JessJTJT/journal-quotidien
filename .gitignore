@@ -1,0 +1,13 @@
+# Exports et sauvegardes : contiennent des données de santé, ne jamais les publier
+*.csv
+*.json
+!manifest.webmanifest
+*.xlsx
+*.xls
+exports/
+sauvegardes/
+
+# Fichiers système
+.DS_Store
+Thumbs.db
+desktop.ini

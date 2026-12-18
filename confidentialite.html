@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Journal quotidien – Confidentialité</title>
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <style>
+    body { font: 16px/1.6 system-ui, sans-serif; max-width: 680px; margin: 0 auto; padding: 24px 18px; color: #1b2430; }
+    h1 { font-size: 24px; } h2 { font-size: 18px; margin-top: 28px; }
+    @media (prefers-color-scheme: dark) { body { background: #11171d; color: #e6ebf0; } a { color: #8cb8e3; } }
+  </style>
+</head>
+<body>
+  <h1>Journal quotidien – Règles de confidentialité</h1>
+  <p>Journal quotidien est une application personnelle de suivi (activités physiques, exercices de kiné, douleurs). Elle est utilisée par sa seule autrice, pour son propre usage.</p>
+
+  <h2>Données enregistrées</h2>
+  <p>Les données saisies sont enregistrées dans le navigateur du téléphone (IndexedDB), puis copiées dans une feuille Google Sheets créée par l'application dans le Google Drive de l'utilisatrice.</p>
+
+  <h2>Accès à Google</h2>
+  <p>L'application demande uniquement l'autorisation <code>https://www.googleapis.com/auth/drive.file</code> : elle ne peut voir et modifier que les fichiers qu'elle a elle-même créés. Elle n'a accès à aucun autre fichier du Drive, ni aux e-mails, à l'agenda ou aux contacts.</p>
+  <p>Le jeton d'accès fourni par Google (valable environ une heure) est conservé uniquement sur l'appareil. L'utilisatrice peut retirer l'accès à tout moment depuis <a href="https://myaccount.google.com/connections">myaccount.google.com/connections</a>.</p>
+
+  <h2>Partage</h2>
+  <p>Aucune donnée n'est envoyée à un serveur de l'autrice ni à un tiers. L'application ne contient ni statistiques d'audience, ni publicité, ni outil de suivi. Le site qui héberge l'application (GitHub Pages) ne contient aucune donnée personnelle.</p>
+
+  <h2>Suppression</h2>
+  <p>Les données peuvent être supprimées en effaçant les données du site dans le navigateur, et en supprimant la feuille « Suivi douleurs - jour par jour » du Google Drive.</p>
+
+  <p><a href="./">Retour à l'application</a></p>
+</body>
+</html>
