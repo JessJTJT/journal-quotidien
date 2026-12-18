@@ -1,0 +1,165 @@
+// Structure d'une journée et listes de choix.
+// Aucune donnée réelle ici : uniquement des libellés.
+
+export const ACTIVITY_TYPES = [
+  'Vélo', 'Home trainer', 'Natation', 'Course à pied', 'Marche',
+  'Randonnée', 'Renforcement/Freeletics', 'Soufflerie', 'Autre',
+];
+export const POWER_TYPES = ['Vélo', 'Home trainer'];
+
+// key : identifiant stable ; label : libellé affiché ; short : libellé dans le texte généré
+export const ZONES = [
+  { key: 'genou_ext_milieu', label: 'Genou ext. milieu', short: 'genou externe milieu' },
+  { key: 'genou_ext_avant', label: 'Genou ext. avant', short: 'genou externe avant' },
+  { key: 'genou_ext_bas', label: 'Genou ext. bas', short: 'genou externe bas' },
+  { key: 'cuisse', label: 'Cuisse', short: 'cuisse' },
+  { key: 'jambe_ext', label: 'Jambe externe', short: 'jambe externe' },
+  { key: 'tibia', label: 'Tibia', short: 'tibia' },
+  { key: 'cheville', label: 'Cheville', short: 'cheville' },
+  { key: 'fesse', label: 'Fesse', short: 'fesse' },
+  { key: 'piriforme', label: 'Piriforme', short: 'piriforme' },
+  { key: 'bas_dos', label: 'Bas du dos', short: 'bas du dos' },
+  { key: 'ventre', label: 'Ventre', short: 'ventre' },
+  { key: 'autre', label: 'Autre', short: 'autre zone' },
+];
+
+export const PAIN_TYPES = [
+  { key: 'douleur', label: 'Douleur' },
+  { key: 'gene', label: 'Gêne' },
+  { key: 'tiraillement', label: 'Tiraillement' },
+  { key: 'fourmillements', label: 'Fourmillements' },
+  { key: 'jambe_coupee', label: 'Jambe coupée' },
+  { key: 'courant', label: 'Sensation de courant' },
+  { key: 'faiblesse', label: 'Faiblesse' },
+];
+
+export const TRIGGERS = [
+  { key: 'pendant_effort', label: "Pendant l'effort" },
+  { key: 'apres_effort', label: "Après l'effort" },
+  { key: 'assise', label: 'Assise prolongée' },
+  { key: 'marche', label: 'Marche' },
+  { key: 'debout', label: 'Debout' },
+  { key: 'allongee', label: 'Allongée' },
+  { key: 'reveil', label: 'Au réveil' },
+];
+
+export const SITTING = [
+  { key: 'peu', label: 'Peu' },
+  { key: 'moyen', label: 'Moyen' },
+  { key: 'beaucoup', label: 'Beaucoup' },
+];
+
+export const POSITIONS = [
+  { key: 'dos', label: 'Dos', phrase: 'sur le dos' },
+  { key: 'cote_g', label: 'Côté gauche', phrase: 'sur le côté gauche' },
+  { key: 'cote_d', label: 'Côté droit', phrase: 'sur le côté droit' },
+  { key: 'ventre', label: 'Ventre', phrase: 'sur le ventre' },
+];
+
+export const NIGHT_MOMENTS = [
+  { key: 'coucher', label: 'Coucher' },
+  { key: 'milieu', label: 'Milieu de nuit' },
+  { key: 'fin', label: 'Fin de nuit' },
+];
+
+// Cycle d'un appui sur une zone : absente -> D -> G -> D+G -> absente
+export const SIDE_CYCLE = [null, 'D', 'G', 'D+G'];
+
+export const DEFAULT_SETTINGS = {
+  stretchGoal: 10,
+  exerciseGoal: 3,
+  lastExerciseType: '',
+  markers: [
+    { date: '2026-11-06', label: 'Infiltration' },
+  ],
+};
+
+export function emptyActivity(type = 'Vélo') {
+  return { type, duree: null, distance: null, puissance: null, detail: '', genePendant: null, geneApres: null };
+}
+
+export function emptyDay(date, settings = DEFAULT_SETTINGS) {
+  return {
+    date,               // AAAA-MM-JJ (clé unique)
+    updatedAt: null,    // horodatage ISO de la dernière modification
+    syncedAt: null,     // horodatage ISO de la dernière synchro réussie
+    kine: {
+      etirements: 0,
+      etirementsObj: settings.stretchGoal,
+      exercices: 0,
+      exercicesObj: settings.exerciseGoal,
+      exerciceType: settings.lastExerciseType || '',
+    },
+    activites: [],
+    assise: null,
+    jour: { niveau: null, zones: {}, types: [], declencheurs: [], marcheMin: null },
+    nuit: { niveau: null, sommeil: null, reveils: null, pire: null, moins: null, zones: {}, types: [], moments: [] },
+    antidouleur: { pris: null, nom: '' },
+    note: '',
+  };
+}
+
+// Complète un objet partiel (ancienne version, import) avec les champs manquants.
+export function normalizeDay(d, settings) {
+  const base = emptyDay(d.date, settings);
+  return {
+    ...base, ...d,
+    kine: { ...base.kine, ...(d.kine || {}) },
+    jour: { ...base.jour, ...(d.jour || {}) },
+    nuit: { ...base.nuit, ...(d.nuit || {}) },
+    antidouleur: { ...base.antidouleur, ...(d.antidouleur || {}) },
+    activites: Array.isArray(d.activites) ? d.activites.map(a => ({ ...emptyActivity(a.type), ...a })) : [],
+  };
+}
+
+// Une journée est-elle « vide » (rien de saisi) ?
+export function isEmptyDay(d) {
+  return !d.updatedAt;
+}
+
+export function nightFilled(d) {
+  const n = d.nuit;
+  return n.niveau !== null || n.sommeil !== null || n.reveils !== null || !!n.pire || !!n.moins;
+}
+
+// ---------- Dates ----------
+const JOURS = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'];
+const JOURS_COURTS = ['dim.', 'lun.', 'mar.', 'mer.', 'jeu.', 'ven.', 'sam.'];
+
+export function todayISO() {
+  return toISO(new Date());
+}
+export function toISO(dt) {
+  const y = dt.getFullYear();
+  const m = String(dt.getMonth() + 1).padStart(2, '0');
+  const j = String(dt.getDate()).padStart(2, '0');
+  return `${y}-${m}-${j}`;
+}
+export function fromISO(iso) {
+  const [y, m, j] = iso.split('-').map(Number);
+  return new Date(y, m - 1, j, 12); // midi : évite les soucis d'heure d'été
+}
+export function addDays(iso, n) {
+  const dt = fromISO(iso);
+  dt.setDate(dt.getDate() + n);
+  return toISO(dt);
+}
+export function frDate(iso) {           // 18/12/2026
+  const [y, m, j] = iso.split('-');
+  return `${j}/${m}/${y}`;
+}
+export function frDateShort(iso) {      // 18/12
+  const [, m, j] = iso.split('-');
+  return `${j}/${m}`;
+}
+export function frWeekday(iso) {        // vendredi
+  return JOURS[fromISO(iso).getDay()];
+}
+export function frWeekdayShort(iso) {   // ven.
+  return JOURS_COURTS[fromISO(iso).getDay()];
+}
+export function parseFrDate(s) {        // 18/12/2026 -> 2026-12-18
+  const m = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(String(s).trim());
+  if (!m) return null;
+  return `${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}`;
+}
