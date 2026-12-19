@@ -27,7 +27,7 @@ async function route() {
   window.scrollTo(0, 0);
   try {
     if (screen === 'historique') await renderHistory(view);
-    else if (screen === 'courbes') await renderCharts(view);
+    else if (screen === 'courbes') await renderCharts(view, { arg });
     else if (screen === 'reglages') await renderSettings(view);
     else {
       const date = /^\d{4}-\d{2}-\d{2}$/.test(arg || '') ? arg : undefined;
