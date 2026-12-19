@@ -1,24 +1,32 @@
 // Génération des textes (colonnes C et D) et de la ligne complète de la feuille.
 import {
-  ZONES, PAIN_TYPES, TRIGGERS, SITTING, POSITIONS, NIGHT_MOMENTS,
+  ALL_ZONES, ALL_PAIN_TYPES, ALL_TRIGGERS, SITTING, POSITIONS, NIGHT_MOMENTS,
   frDate, frWeekday,
 } from './model.js';
 
 const byKey = (list) => Object.fromEntries(list.map(x => [x.key, x]));
-const Z = byKey(ZONES), T = byKey(PAIN_TYPES), TR = byKey(TRIGGERS),
+const Z = byKey(ALL_ZONES), T = byKey(ALL_PAIN_TYPES), TR = byKey(ALL_TRIGGERS),
   S = byKey(SITTING), P = byKey(POSITIONS), M = byKey(NIGHT_MOMENTS);
 
 const num = (n) => String(n).replace('.', ',');
 const has = (v) => v !== null && v !== undefined && v !== '';
 const lower = (s) => s.charAt(0).toLowerCase() + s.slice(1);
 
-export function zonesText(zones) {
-  return Object.entries(zones || {})
+// Zones cochées (avec côté) + zone « autre » en texte libre
+export function zonesText(zones, autre = '') {
+  const list = Object.entries(zones || {})
     .filter(([, side]) => side)
-    .map(([k, side]) => `${Z[k] ? Z[k].short : k} ${side}`)
-    .join(', ');
+    .map(([k, side]) => `${Z[k] ? Z[k].short : k} ${side}`);
+  if (autre && autre.trim()) list.push(autre.trim());
+  return list.join(', ');
 }
 const listText = (keys, dict) => (keys || []).map(k => dict[k] ? lower(dict[k].label) : k).join(', ');
+// Types cochés + type « autre » en texte libre
+export function typesText(p) {
+  const t = listText(p.types, T);
+  const a = (p.typeAutre || '').trim();
+  return [t, a].filter(Boolean).join(', ');
+}
 
 export function activityText(a) {
   let s = a.type || 'Activité';
@@ -44,8 +52,8 @@ export function textC(d) {
 }
 
 function painBlock(label, p, extra = []) {
-  const z = zonesText(p.zones);
-  const types = listText(p.types, T);
+  const z = zonesText(p.zones, p.zoneAutre);
+  const types = typesText(p);
   if (p.niveau === 0 && !z && !types) return `${label} RAS`;
   let s = label;
   if (has(p.niveau)) s += ` ${p.niveau}/10`;
@@ -119,10 +127,10 @@ export function dayToRow(d) {
     maxOf(acts.map(a => a.genePendant)), maxOf(acts.map(a => a.geneApres)),
     kineFait ? 'oui' : 'non', k.etirements, k.etirementsObj, k.exercices, k.exercicesObj, k.exerciceType,
     d.assise ? S[d.assise].label : '',
-    v(d.jour.niveau), zonesText(d.jour.zones), listText(d.jour.types, T), listText(d.jour.declencheurs, TR), v(d.jour.marcheMin),
+    v(d.jour.niveau), zonesText(d.jour.zones, d.jour.zoneAutre), typesText(d.jour), listText(d.jour.declencheurs, TR), v(d.jour.marcheMin),
     v(d.nuit.niveau), v(d.nuit.sommeil), v(d.nuit.reveils),
     d.nuit.pire ? P[d.nuit.pire].label : '', d.nuit.moins ? P[d.nuit.moins].label : '',
-    zonesText(d.nuit.zones), listText(d.nuit.types, T), listText(d.nuit.moments, M),
+    zonesText(d.nuit.zones, d.nuit.zoneAutre), typesText(d.nuit), listText(d.nuit.moments, M),
     d.antidouleur.pris === true ? 'oui' : d.antidouleur.pris === false ? 'non' : '', d.antidouleur.nom,
     d.note, d.updatedAt || '', JSON.stringify(data),
   ];

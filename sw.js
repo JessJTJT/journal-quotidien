@@ -1,6 +1,6 @@
 // Service worker : met l'application en cache pour qu'elle fonctionne hors ligne.
 // À chaque mise à jour, augmenter CACHE_VERSION (même valeur que js/version.js).
-const CACHE_VERSION = '1.2.0';
+const CACHE_VERSION = '1.4.0';
 const CACHE = 'journal-' + CACHE_VERSION;
 
 const FILES = [

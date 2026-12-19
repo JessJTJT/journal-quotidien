@@ -1,7 +1,8 @@
-// Écran de saisie d'une journée (design A : sections repliables).
+// Écran de saisie d'une journée (sections repliables, coche verte quand une section est complétée).
 import {
-  ACTIVITY_TYPES, POWER_TYPES, ZONES, PAIN_TYPES, TRIGGERS, SITTING, POSITIONS, NIGHT_MOMENTS, SIDE_CYCLE,
-  emptyDay, emptyActivity, todayISO, addDays, frDateShort, frWeekday, nightFilled,
+  ACTIVITY_TYPES, POWER_TYPES, ZONES, ALL_ZONES, PAIN_TYPES, ALL_PAIN_TYPES, TRIGGERS, ALL_TRIGGERS,
+  SITTING, POSITIONS, NIGHT_MOMENTS, SIDE_CYCLE,
+  emptyDay, emptyActivity, todayISO, addDays, frDateShort, frWeekday, nightFilled, nightLabel,
 } from '../model.js';
 import { getDay, putDay, getSettings, saveSettings, getAllDays } from '../db.js';
 import { notifyChange } from '../sync.js';
@@ -21,6 +22,12 @@ export async function flushSave() {
   await notifyChange();
 }
 
+// Liste affichée = liste actuelle + anciennes valeurs encore cochées dans cette journée (pour pouvoir les décocher).
+function withLegacy(current, all, selectedKeys) {
+  const keys = new Set(current.map(x => x.key));
+  return [...current, ...all.filter(x => !keys.has(x.key) && selectedKeys.includes(x.key))];
+}
+
 export async function renderToday(root, { date, open } = {}) {
   const today = todayISO();
   date = date || today;
@@ -29,8 +36,8 @@ export async function renderToday(root, { date, open } = {}) {
   const isToday = date === today;
 
   const savedTag = h('span.saved', day.updatedAt ? 'Enregistré' : '');
-  const summaries = [];
-  const refreshSummaries = () => summaries.forEach(fn => fn());
+  const refreshers = [];
+  const refresh = () => refreshers.forEach(fn => fn());
 
   function changed() {
     day.updatedAt = new Date().toISOString();
@@ -38,7 +45,7 @@ export async function renderToday(root, { date, open } = {}) {
     savedTag.textContent = '…';
     clearTimeout(saveTimer);
     saveTimer = setTimeout(async () => { await flushSave(); savedTag.textContent = 'Enregistré'; }, 350);
-    refreshSummaries();
+    refresh();
   }
 
   // ---------- En-tête : navigation entre les jours ----------
@@ -49,12 +56,11 @@ export async function renderToday(root, { date, open } = {}) {
     h('button.icon-btn', { type: 'button', 'aria-label': 'Jour précédent', onclick: () => go(addDays(date, -1)) }, icon('left')),
     h('label.day-title',
       h('span.day-name', isToday ? "Aujourd'hui" : cap(frWeekday(date))),
-      h('span.day-date', `${cap(frWeekday(date)).slice(0, 3)}. ${frDateShort(date)}`, icon('calendar')),
+      h('span.day-date', `${cap(frWeekday(date)).slice(0, 3)}. ${frDateShort(date)}`, icon('calendar'), savedTag),
       datePick),
     h('button.icon-btn', { type: 'button', 'aria-label': 'Jour suivant', disabled: date >= today, onclick: () => go(addDays(date, 1)) }, icon('right')),
   );
-
-  root.replaceChildren(header, savedTag);
+  root.replaceChildren(header);
 
   // ---------- Bandeau « Compléter la nuit d'hier » ----------
   if (isToday) {
@@ -62,7 +68,7 @@ export async function renderToday(root, { date, open } = {}) {
     const yd = await getDay(y);
     if (!yd || !nightFilled(yd)) {
       root.append(h('button.banner', { type: 'button', onclick: () => { location.hash = `#jour/${y}?ouvrir=nuit`; } },
-        icon('moon'), `Compléter la nuit d'hier (${frDateShort(y)} → ${frDateShort(today)})`));
+        icon('moon'), `Compléter la ${nightLabel(y).charAt(0).toLowerCase()}${nightLabel(y).slice(1)}`));
     }
   }
 
@@ -74,7 +80,7 @@ export async function renderToday(root, { date, open } = {}) {
     const types = [...new Set(all.map(d => d.kine.exerciceType).filter(Boolean))];
     typeList.replaceChildren(...types.map(t => h('option', { value: t })));
   });
-  const typeInput = h('input', { type: 'text', value: k.exerciceType, placeholder: "Type d'exercice", 'aria-label': "Type d'exercice", list: 'ex-types', autocomplete: 'off' });
+  const typeInput = h('input.small', { type: 'text', value: k.exerciceType, placeholder: "Type d'exercice", 'aria-label': "Type d'exercice", autocomplete: 'off' });
   typeInput.setAttribute('list', 'ex-types');
   typeInput.addEventListener('input', () => {
     k.exerciceType = typeInput.value.trim();
@@ -88,24 +94,25 @@ export async function renderToday(root, { date, open } = {}) {
     counter({ label: 'Exercices', value: k.exercices, goal: k.exercicesObj,
       onChange: n => { k.exercices = n; changed(); },
       onGoal: n => { k.exercicesObj = n; saveSettings({ exerciseGoal: n }); changed(); } }).el,
-    h('div.field', typeInput, typeList),
+    typeInput, typeList,
   );
-  summaries.push(() => sKine.setSummary(`${k.etirements}/${k.etirementsObj} · ${k.exercices}/${k.exercicesObj}`));
+  refreshers.push(() => {
+    sKine.setSummary(`${k.etirements}/${k.etirementsObj} · ${k.exercices}/${k.exercicesObj}`);
+    sKine.setDone(k.etirements >= k.etirementsObj && k.exercices >= k.exercicesObj);
+  });
 
   // ---------- 2. Activités ----------
   const sAct = section({ title: 'Activités' });
   const actList = h('div.act-list');
-  const addRow = h('div.add-act');
-  function renderActs() {
-    actList.replaceChildren(...day.activites.map((a, i) => activityCard(a, i)));
-  }
+  function renderActs() { actList.replaceChildren(...day.activites.map((a, i) => activityCard(a, i))); }
   function activityCard(a, i) {
-    const powerField = h('div.field-inline', numInput({ value: a.puissance, placeholder: 'Puissance', suffix: 'W', step: '1', onChange: n => { a.puissance = n; changed(); } }));
+    const powerField = numInput({ value: a.puissance, placeholder: 'Puiss.', suffix: 'W', step: '1', onChange: n => { a.puissance = n; changed(); } });
     const togglePower = () => { powerField.hidden = !POWER_TYPES.includes(a.type); };
-    const typeSel = h('select', { 'aria-label': "Type d'activité" }, ACTIVITY_TYPES.map(t => h('option', { value: t, selected: t === a.type }, t)));
+    const types = ACTIVITY_TYPES.includes(a.type) ? ACTIVITY_TYPES : [a.type, ...ACTIVITY_TYPES];
+    const typeSel = h('select', { 'aria-label': "Type d'activité" }, types.map(t => h('option', { value: t, selected: t === a.type }, t)));
     typeSel.addEventListener('change', () => { a.type = typeSel.value; togglePower(); changed(); });
     togglePower();
-    const detail = h('input', { type: 'text', value: a.detail, placeholder: 'Détail (ex. 10 x 1 min / 1 min)', 'aria-label': 'Détail' });
+    const detail = h('input.small', { type: 'text', value: a.detail, placeholder: 'Détail (ex. 10 x 1 min / 1 min)', 'aria-label': 'Détail' });
     detail.addEventListener('input', () => { a.detail = detail.value; changed(); });
     return h('div.card',
       h('div.card-head', typeSel,
@@ -114,107 +121,127 @@ export async function renderToday(root, { date, open } = {}) {
         } }, icon('trash'))),
       h('div.grid3',
         numInput({ value: a.duree, placeholder: 'Durée', suffix: 'min', step: '1', onChange: n => { a.duree = n; changed(); } }),
-        numInput({ value: a.distance, placeholder: 'Distance', suffix: 'km', onChange: n => { a.distance = n; changed(); } }),
+        numInput({ value: a.distance, placeholder: 'Dist.', suffix: 'km', onChange: n => { a.distance = n; changed(); } }),
         powerField),
       detail,
       h('div.sub-label', 'Gêne pendant'), scale(a.genePendant, v => { a.genePendant = v; changed(); }, { label: 'Gêne pendant' }).el,
       h('div.sub-label', 'Gêne après'), scale(a.geneApres, v => { a.geneApres = v; changed(); }, { label: 'Gêne après' }).el,
     );
   }
-  // Ajout rapide : une puce par type
-  addRow.append(h('div.sub-label', 'Ajouter une activité'),
-    h('div.chips', ACTIVITY_TYPES.map(t => h('button.chip', { type: 'button', onclick: () => {
-      day.activites.push(emptyActivity(t)); renderActs(); changed();
-      const cards = actList.querySelectorAll('.card');
-      const last = cards[cards.length - 1];
-      if (last) { last.scrollIntoView({ behavior: 'smooth', block: 'center' }); const f = last.querySelector('.grid3 input'); if (f) f.focus(); }
-    } }, '+ ' + t))));
+  const addRow = h('div.chips.add-act', ACTIVITY_TYPES.map(t => h('button.chip', { type: 'button', onclick: () => {
+    day.activites.push(emptyActivity(t)); renderActs(); changed();
+    const cards = actList.querySelectorAll('.card');
+    const last = cards[cards.length - 1];
+    if (last) { last.scrollIntoView({ behavior: 'smooth', block: 'center' }); const f = last.querySelector('.grid3 input'); if (f) f.focus(); }
+  } }, '+ ' + t)));
   renderActs();
   sAct.body.append(actList, addRow);
-  summaries.push(() => sAct.setSummary(day.activites.length ? day.activites.map(activityText).join(' ; ') : 'aucune'));
+  refreshers.push(() => {
+    sAct.setSummary(day.activites.length ? day.activites.map(activityText).join(' ; ') : 'aucune');
+    sAct.setDone(day.activites.length > 0);
+  });
 
   // ---------- 3. Position ----------
   const sPos = section({ title: 'Journée assise' });
-  sPos.body.append(h('div.hint', 'Bureau, voiture…'),
-    chips(SITTING, { value: day.assise, cls: 'seg', onChange: v => { day.assise = v; changed(); } }));
-  summaries.push(() => sPos.setSummary(day.assise ? SITTING.find(s => s.key === day.assise).label.toLowerCase() : '—'));
+  sPos.body.append(chips(SITTING, { value: day.assise, cls: 'seg', onChange: v => { day.assise = v; changed(); } }));
+  refreshers.push(() => {
+    sPos.setSummary(day.assise ? SITTING.find(s => s.key === day.assise).label.toLowerCase() : 'bureau, voiture…');
+    sPos.setDone(!!day.assise);
+  });
+
+  // ---------- Blocs communs jour / nuit : zones et types avec « Autre » libre ----------
+  function zonesBlock(p) {
+    const list = withLegacy(ZONES, ALL_ZONES, Object.keys(p.zones || {}));
+    const autre = h('input.small', { type: 'text', value: p.zoneAutre || '', placeholder: 'Autre zone (texte libre)', 'aria-label': 'Autre zone' });
+    autre.addEventListener('input', () => { p.zoneAutre = autre.value; changed(); });
+    return [
+      h('div.sub-label', 'Zones', h('span.hint', ' 1 appui = D, 2 = G, 3 = D+G')),
+      zoneChips(list, p.zones, SIDE_CYCLE, z => { p.zones = z; changed(); }),
+      autre,
+    ];
+  }
+  function typesBlock(p) {
+    const list = withLegacy(PAIN_TYPES, ALL_PAIN_TYPES, p.types || []);
+    const autre = h('input.small', { type: 'text', value: p.typeAutre || '', placeholder: 'Autre type (texte libre)', 'aria-label': 'Autre type' });
+    autre.addEventListener('input', () => { p.typeAutre = autre.value; changed(); });
+    return [
+      h('div.sub-label', 'Types'),
+      chips(list, { value: p.types, multiple: true, onChange: v => { p.types = v; changed(); } }),
+      autre,
+    ];
+  }
 
   // ---------- 4. Douleur de jour ----------
   const j = day.jour;
   const sJour = section({ title: 'Douleur de jour' });
   const jScale = scale(j.niveau, v => { j.niveau = v; changed(); }, { label: 'Niveau de douleur de jour' });
-  const rasJour = h('button.ras', { type: 'button', onclick: () => { j.niveau = 0; jScale.set(0); changed(); } }, icon('check'), 'RAS – aucune douleur');
+  const rasJour = h('button.ras', { type: 'button', onclick: () => { j.niveau = 0; jScale.set(0); changed(); } }, 'RAS');
   const marche = h('div.field-inline', { hidden: !j.declencheurs.includes('marche') },
     h('span', 'Marche : douleur dès'), numInput({ value: j.marcheMin, placeholder: 'X', suffix: 'min', step: '1', onChange: n => { j.marcheMin = n; changed(); } }));
   sJour.body.append(
-    rasJour,
-    h('div.sub-label', 'Niveau global'), jScale.el,
-    h('div.sub-label', 'Zones', h('span.hint', ' (appuis : D → G → D+G → aucun)')),
-    zoneChips(ZONES, j.zones, SIDE_CYCLE, z => { j.zones = z; changed(); }),
-    h('div.sub-label', 'Types'),
-    chips(PAIN_TYPES, { value: j.types, multiple: true, onChange: v => { j.types = v; changed(); } }),
+    h('div.level-row', rasJour, jScale.el),
+    ...zonesBlock(j),
+    ...typesBlock(j),
     h('div.sub-label', 'Déclencheur'),
-    chips(TRIGGERS, { value: j.declencheurs, multiple: true, onChange: v => { j.declencheurs = v; marche.hidden = !v.includes('marche'); changed(); } }),
+    chips(withLegacy(TRIGGERS, ALL_TRIGGERS, j.declencheurs), { value: j.declencheurs, multiple: true,
+      onChange: v => { j.declencheurs = v; marche.hidden = !v.includes('marche'); changed(); } }),
     marche,
   );
-  summaries.push(() => sJour.setSummary(painSummary(j)));
+  refreshers.push(() => { sJour.setSummary(painSummary(j)); sJour.setDone(j.niveau !== null); });
 
   // ---------- 5. Douleur de nuit ----------
   const n = day.nuit;
-  const sNuit = section({ title: `Nuit du ${frDateShort(date)} au ${frDateShort(addDays(date, 1))}`, id: 'sec-nuit' });
+  const sNuit = section({ title: nightLabel(date), id: 'sec-nuit' });
   const nScale = scale(n.niveau, v => { n.niveau = v; changed(); }, { label: 'Niveau de douleur de nuit' });
-  const rasNuit = h('button.ras', { type: 'button', onclick: () => { n.niveau = 0; nScale.set(0); changed(); } }, icon('check'), 'Nuit RAS');
-  const wake = counter({ label: 'Réveils dus à la douleur', value: n.reveils ?? 0, goal: 1, onChange: c => { n.reveils = c; changed(); }, onGoal: () => {} });
-  wake.el.classList.add('no-goal');
+  const rasNuit = h('button.ras', { type: 'button', onclick: () => { n.niveau = 0; nScale.set(0); changed(); } }, 'RAS');
   sNuit.body.append(
-    rasNuit,
-    h('div.sub-label', 'Niveau de douleur'), nScale.el,
-    h('div.sub-label', 'Qualité du sommeil (0 = très mauvais, 10 = excellent)'),
+    h('div.level-row', rasNuit, nScale.el),
+    h('div.sub-label', 'Qualité du sommeil', h('span.hint', ' 0 = très mauvais, 10 = excellent')),
     scale(n.sommeil, v => { n.sommeil = v; changed(); }, { label: 'Qualité du sommeil' }).el,
-    wake.el,
+    counter({ label: 'Réveils (douleur)', value: n.reveils ?? 0, noGoal: true, onChange: c => { n.reveils = c; changed(); } }).el,
     h('div.sub-label', 'Position la plus douloureuse'),
     chips(POSITIONS, { value: n.pire, cls: 'seg4', onChange: v => { n.pire = v; changed(); } }),
     h('div.sub-label', 'Position la moins douloureuse'),
     chips(POSITIONS, { value: n.moins, cls: 'seg4', onChange: v => { n.moins = v; changed(); } }),
-    h('div.sub-label', 'Zones'),
-    zoneChips(ZONES, n.zones, SIDE_CYCLE, z => { n.zones = z; changed(); }),
-    h('div.sub-label', 'Types'),
-    chips(PAIN_TYPES, { value: n.types, multiple: true, onChange: v => { n.types = v; changed(); } }),
+    ...zonesBlock(n),
+    ...typesBlock(n),
     h('div.sub-label', 'Moment'),
     chips(NIGHT_MOMENTS, { value: n.moments, multiple: true, onChange: v => { n.moments = v; changed(); } }),
   );
-  summaries.push(() => {
+  refreshers.push(() => {
     const bits = [];
     if (n.niveau !== null) bits.push(n.niveau === 0 ? 'RAS' : `${n.niveau}/10`);
     if (n.sommeil !== null) bits.push(`sommeil ${n.sommeil}/10`);
     sNuit.setSummary(bits.join(' · ') || 'à compléter');
+    sNuit.setDone(n.niveau !== null);
   });
 
   // ---------- 6. Autres ----------
   const sAut = section({ title: 'Autres' });
-  const medName = h('input', { type: 'text', value: day.antidouleur.nom, placeholder: 'Nom (facultatif)', 'aria-label': "Nom de l'antidouleur", hidden: day.antidouleur.pris !== true });
+  const medName = h('input.small', { type: 'text', value: day.antidouleur.nom, placeholder: 'Nom (facultatif)', 'aria-label': "Nom de l'antidouleur", hidden: day.antidouleur.pris !== true });
   medName.addEventListener('input', () => { day.antidouleur.nom = medName.value; changed(); });
-  const note = h('textarea', { rows: 3, placeholder: 'Note libre', 'aria-label': 'Note libre' }, day.note);
+  const note = h('textarea', { rows: 2, placeholder: 'Note libre', 'aria-label': 'Note libre' });
   note.value = day.note;
   note.addEventListener('input', () => { day.note = note.value; changed(); });
   sAut.body.append(
-    h('div.sub-label', 'Antidouleur pris'),
-    chips([{ key: 'oui', label: 'Oui' }, { key: 'non', label: 'Non' }], {
-      value: day.antidouleur.pris === true ? 'oui' : day.antidouleur.pris === false ? 'non' : null, cls: 'seg',
-      onChange: v => { day.antidouleur.pris = v === 'oui' ? true : v === 'non' ? false : null; medName.hidden = v !== 'oui'; changed(); },
-    }),
+    h('div.inline-choice', h('span.sub-label', 'Antidouleur'),
+      chips([{ key: 'oui', label: 'Oui' }, { key: 'non', label: 'Non' }], {
+        value: day.antidouleur.pris === true ? 'oui' : day.antidouleur.pris === false ? 'non' : null, cls: 'seg2',
+        onChange: v => { day.antidouleur.pris = v === 'oui' ? true : v === 'non' ? false : null; medName.hidden = v !== 'oui'; changed(); },
+      })),
     medName,
-    h('div.sub-label', 'Note'), note,
+    note,
   );
-  summaries.push(() => {
+  refreshers.push(() => {
     const bits = [];
     if (day.antidouleur.pris) bits.push('antidouleur');
     if (day.note.trim()) bits.push('note');
-    sAut.setSummary(bits.join(' · ') || '—');
+    sAut.setSummary(bits.join(' · ') || 'antidouleur, note');
+    sAut.setDone(day.antidouleur.pris !== null);
   });
 
   root.append(sKine.el, sAct.el, sPos.el, sJour.el, sNuit.el, sAut.el);
-  refreshSummaries();
+  refresh();
 
   if (open === 'nuit') {
     sNuit.open();
@@ -224,9 +251,9 @@ export async function renderToday(root, { date, open } = {}) {
 }
 
 function painSummary(p) {
-  if (p.niveau === null && !Object.keys(p.zones).length) return '—';
-  if (p.niveau === 0 && !Object.keys(p.zones).length) return 'RAS';
-  const z = zonesText(p.zones);
+  const z = zonesText(p.zones, p.zoneAutre);
+  if (p.niveau === null && !z) return '—';
+  if (p.niveau === 0 && !z) return 'RAS';
   return [p.niveau !== null ? `${p.niveau}/10` : '', z].filter(Boolean).join(' · ');
 }
 

@@ -1,34 +1,42 @@
 // Structure d'une journée et listes de choix.
 // Aucune donnée réelle ici : uniquement des libellés.
 
-export const ACTIVITY_TYPES = [
-  'Vélo', 'Home trainer', 'Natation', 'Course à pied', 'Marche',
-  'Randonnée', 'Renforcement/Freeletics', 'Soufflerie', 'Autre',
-];
+export const ACTIVITY_TYPES = ['Freeletics', 'Marche', 'Vélo', 'Course à pied', 'Natation', 'Autre'];
 export const POWER_TYPES = ['Vélo', 'Home trainer'];
 
 // key : identifiant stable ; label : libellé affiché ; short : libellé dans le texte généré
+// Liste affichée (dans l'ordre voulu). « Autre » se saisit en texte libre à part.
 export const ZONES = [
-  { key: 'genou_ext_milieu', label: 'Genou ext. milieu', short: 'genou externe milieu' },
-  { key: 'genou_ext_avant', label: 'Genou ext. avant', short: 'genou externe avant' },
-  { key: 'genou_ext_bas', label: 'Genou ext. bas', short: 'genou externe bas' },
-  { key: 'cuisse', label: 'Cuisse', short: 'cuisse' },
+  { key: 'piriforme', label: 'Piriforme', short: 'piriforme' },
+  { key: 'bas_dos', label: 'Bas du dos', short: 'bas du dos' },
+  { key: 'bassin', label: 'Bassin', short: 'bassin' },
   { key: 'jambe_ext', label: 'Jambe externe', short: 'jambe externe' },
+  { key: 'jambe_int', label: 'Jambe intérieure', short: 'jambe intérieure' },
+  { key: 'cuisse_ext', label: 'Cuisse externe', short: 'cuisse externe' },
+  { key: 'genou_ext_bas', label: 'Genou ext. bas', short: 'genou externe bas' },
+  { key: 'genou_ext_milieu', label: 'Genou ext. milieu', short: 'genou externe milieu' },
+  { key: 'genou_ext_haut', label: 'Genou ext. haut', short: 'genou externe haut' },
+];
+// Anciennes zones : plus proposées, mais encore lisibles dans les journées déjà saisies.
+const LEGACY_ZONES = [
+  { key: 'genou_ext_avant', label: 'Genou ext. avant', short: 'genou externe avant' },
+  { key: 'cuisse', label: 'Cuisse', short: 'cuisse' },
   { key: 'tibia', label: 'Tibia', short: 'tibia' },
   { key: 'cheville', label: 'Cheville', short: 'cheville' },
   { key: 'fesse', label: 'Fesse', short: 'fesse' },
-  { key: 'piriforme', label: 'Piriforme', short: 'piriforme' },
-  { key: 'bas_dos', label: 'Bas du dos', short: 'bas du dos' },
   { key: 'ventre', label: 'Ventre', short: 'ventre' },
   { key: 'autre', label: 'Autre', short: 'autre zone' },
 ];
+export const ALL_ZONES = [...ZONES, ...LEGACY_ZONES];
 
 export const PAIN_TYPES = [
-  { key: 'douleur', label: 'Douleur' },
   { key: 'gene', label: 'Gêne' },
-  { key: 'tiraillement', label: 'Tiraillement' },
+  { key: 'douleur', label: 'Douleur' },
   { key: 'fourmillements', label: 'Fourmillements' },
   { key: 'jambe_coupee', label: 'Jambe coupée' },
+];
+export const ALL_PAIN_TYPES = [...PAIN_TYPES,
+  { key: 'tiraillement', label: 'Tiraillement' },
   { key: 'courant', label: 'Sensation de courant' },
   { key: 'faiblesse', label: 'Faiblesse' },
 ];
@@ -40,8 +48,8 @@ export const TRIGGERS = [
   { key: 'marche', label: 'Marche' },
   { key: 'debout', label: 'Debout' },
   { key: 'allongee', label: 'Allongée' },
-  { key: 'reveil', label: 'Au réveil' },
 ];
+export const ALL_TRIGGERS = [...TRIGGERS, { key: 'reveil', label: 'Au réveil' }];
 
 export const SITTING = [
   { key: 'peu', label: 'Peu' },
@@ -92,8 +100,8 @@ export function emptyDay(date, settings = DEFAULT_SETTINGS) {
     },
     activites: [],
     assise: null,
-    jour: { niveau: null, zones: {}, types: [], declencheurs: [], marcheMin: null },
-    nuit: { niveau: null, sommeil: null, reveils: null, pire: null, moins: null, zones: {}, types: [], moments: [] },
+    jour: { niveau: null, zones: {}, zoneAutre: '', types: [], typeAutre: '', declencheurs: [], marcheMin: null },
+    nuit: { niveau: null, sommeil: null, reveils: null, pire: null, moins: null, zones: {}, zoneAutre: '', types: [], typeAutre: '', moments: [] },
     antidouleur: { pris: null, nom: '' },
     note: '',
   };
@@ -157,6 +165,11 @@ export function frWeekday(iso) {        // vendredi
 }
 export function frWeekdayShort(iso) {   // ven.
   return JOURS_COURTS[fromISO(iso).getDay()];
+}
+// « Nuit du ven au sam » pour la nuit qui suit le jour iso
+export function nightLabel(iso) {
+  const short = (d) => JOURS_COURTS[fromISO(d).getDay()].replace('.', '');
+  return `Nuit du ${short(iso)} au ${short(addDays(iso, 1))}`;
 }
 export function parseFrDate(s) {        // 18/12/2026 -> 2026-12-18
   const m = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(String(s).trim());

@@ -55,20 +55,28 @@ export async function syncNow({ fromTap = false } = {}) {
           emit({ status: (await wasEverConnected()) ? 'reconnect' : 'disconnected', message: 'Connexion Google à renouveler' });
           return;
         }
-        await requestToken();
+        try {
+          await requestToken();
+        } catch (err) {
+          // Renouvellement impossible (fenêtre fermée, bloquée, pas de réseau…) : bouton « Se reconnecter »
+          emit({ status: 'reconnect', manual: true, message: err.message || 'Connexion Google à renouveler' });
+          throw err;
+        }
         if (!(await getKV('gconnected'))) return;
         // premier branchement : écouter le réseau et le retour au premier plan
         window.addEventListener('online', () => syncNow().catch(() => {}));
       }
       if (!navigator.onLine) { emit({ status: 'offline', message: 'Pas de réseau : envoi dès le retour du réseau' }); return; }
-      emit({ status: 'syncing', message: '' });
+      emit({ status: 'syncing', message: '', manual: false });
       await doSync();
       const lastSync = new Date().toISOString();
       await setKV('lastSync', lastSync);
       emit({ status: 'ok', message: '', lastSync, pending: (await getPendingDays()).length });
     } catch (e) {
       console.warn('Synchro :', e);
-      if (e instanceof AuthError) {
+      if (state.status === 'reconnect' && state.manual) {
+        // déjà signalé ci-dessus
+      } else if (e instanceof AuthError) {
         await invalidateToken();
         emit({ status: 'reconnect', message: 'Connexion Google expirée' });
       } else if (e instanceof TypeError || !navigator.onLine) {

@@ -3,7 +3,7 @@ import { renderToday, flushSave } from './screens/today.js';
 import { renderHistory } from './screens/history.js';
 import { renderCharts } from './screens/charts.js';
 import { renderSettings } from './screens/settings.js';
-import { initSync, onSyncState, syncNow } from './sync.js';
+import { initSync, onSyncState, syncNow, getSyncState } from './sync.js';
 import { requestPersistence } from './db.js';
 import { h, icon, toast } from './ui.js';
 
@@ -48,7 +48,8 @@ onSyncState(st => {
   else if (st.status === 'syncing') { cls = 'wait'; label = 'Synchro…'; ico = 'cloud'; }
   else if (st.status === 'ok' && !st.pending) { cls = 'ok'; label = 'À jour'; ico = 'cloud'; }
   else if (st.status === 'error') { cls = 'err'; label = 'Erreur de synchro'; ico = 'alert'; }
-  else if (st.status === 'reconnect') { cls = 'err'; label = 'Se reconnecter'; ico = 'alert'; }
+  else if (st.status === 'reconnect' && st.manual) { cls = 'err'; label = 'Se reconnecter'; ico = 'alert'; }
+  else if (st.status === 'reconnect') { cls = 'wait'; label = st.pending ? `${st.pending} en attente` : 'Synchro en pause'; ico = 'cloud'; }
   else if (st.pending && st.status !== 'local') { cls = 'wait'; label = `${st.pending} en attente`; ico = 'cloud'; }
   syncEl.className = 'sync ' + cls;
   syncEl.replaceChildren(icon(ico), h('span', label));
@@ -62,6 +63,19 @@ syncEl.addEventListener('click', async () => {
   try { await syncNow({ fromTap: true }); }
   catch (e) { toast(e.message || 'Synchro impossible'); }
 });
+
+// Renouvellement automatique de la connexion Google : Chrome n'autorise la fenêtre Google
+// qu'après un appui. On profite donc du premier appui n'importe où dans l'appli
+// (une seule tentative à chaque ouverture ou retour au premier plan).
+let autoRenewTried = false;
+document.addEventListener('click', (e) => {
+  const st = getSyncState();
+  if (autoRenewTried || st.status !== 'reconnect' || st.manual || !navigator.onLine) return;
+  if (e.target.closest && e.target.closest('#sync')) return; // la pastille gère elle-même
+  autoRenewTried = true;
+  syncNow({ fromTap: true }).catch(() => {});
+}, true);
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') autoRenewTried = false; });
 
 // Ne rien perdre si l'appli passe en arrière-plan ou se ferme
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flushSave(); });

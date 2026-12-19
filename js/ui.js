@@ -49,11 +49,18 @@ const ICONS = {
 };
 
 // Section repliable : en-tête cliquable + résumé à droite
+// setDone(true) : la section est complétée -> coche verte devant le titre.
 export function section({ title, open = false, summary = '', id }) {
   const sum = h('span.sec-sum', summary);
+  const mark = h('span.sec-mark', { 'aria-hidden': 'true' }, icon('check'));
   const body = h('div.sec-body');
-  const det = h('details.sec', { open, id }, h('summary', h('span.sec-title', title), sum, icon('down')), body);
-  return { el: det, body, setSummary: (t) => { sum.textContent = t; }, open: () => { det.open = true; } };
+  const det = h('details.sec', { open, id }, h('summary', mark, h('span.sec-title', title), sum, icon('down')), body);
+  return {
+    el: det, body,
+    setSummary: (t) => { sum.textContent = t; },
+    setDone: (done) => { det.classList.toggle('done', !!done); },
+    open: () => { det.open = true; },
+  };
 }
 
 // Groupe de puces (choix simple ou multiple)
@@ -112,47 +119,101 @@ export function zoneChips(zones, value, cycle, onChange) {
   return wrap;
 }
 
-// Échelle 0-10 (re-appui sur la valeur = effacer)
+// Échelle 0-10 en barre horizontale : appui ou glissé du doigt sur la barre.
+// Un appui sur la valeur déjà choisie l'efface.
 export function scale(value, onChange, { label } = {}) {
   let cur = value;
-  const wrap = h('div.scale', { role: 'group', 'aria-label': label || 'Niveau de 0 à 10' });
-  const btns = [];
+  const cells = [];
+  const bar = h('div.gauge', {
+    role: 'slider', tabindex: 0, 'aria-label': label || 'Niveau de 0 à 10',
+    'aria-valuemin': 0, 'aria-valuemax': 10,
+  });
   for (let i = 0; i <= 10; i++) {
-    const b = h('button.lvl', { type: 'button', 'data-l': i }, String(i));
-    b.addEventListener('click', () => { cur = cur === i ? null : i; paint(); onChange(cur); });
-    btns.push(b);
-    wrap.append(b);
+    const c = h('span.g-cell', { 'data-l': i }, String(i));
+    cells.push(c);
+    bar.append(c);
   }
-  function paint() { btns.forEach((b, i) => { b.classList.toggle('on', cur === i); b.setAttribute('aria-pressed', cur === i ? 'true' : 'false'); }); }
+  const wrap = h('div.scale2', bar);
+
+  const indexAt = (x) => {
+    const r = bar.getBoundingClientRect();
+    return Math.max(0, Math.min(10, Math.floor((x - r.left) / r.width * 11)));
+  };
+  // Appui = choisir la case (ré-appui sur la même = effacer) ; glissé horizontal = faire défiler la valeur.
+  // Un glissé vertical (défilement de la page) ne change rien.
+  let down = null, moved = false;
+  bar.addEventListener('pointerdown', (e) => {
+    down = { x: e.clientX, before: cur };
+    moved = false;
+  });
+  bar.addEventListener('pointermove', (e) => {
+    if (!down) return;
+    if (!moved && Math.abs(e.clientX - down.x) > 8) {
+      moved = true;
+      try { bar.setPointerCapture(e.pointerId); } catch { /* rien */ }
+    }
+    if (moved) { const i = indexAt(e.clientX); if (i !== cur) set(i, false); }
+  });
+  bar.addEventListener('pointerup', (e) => {
+    if (!down) return;
+    if (!moved) { const i = indexAt(e.clientX); cur = down.before === i ? null : i; }
+    down = null;
+    paint();
+    onChange(cur);
+  });
+  bar.addEventListener('pointercancel', () => {
+    if (!down) return;
+    cur = down.before; down = null; paint();
+  });
+  bar.addEventListener('keydown', (e) => {
+    if (e.key === 'ArrowRight' || e.key === 'ArrowUp') { set(Math.min(10, (cur ?? -1) + 1), true); e.preventDefault(); }
+    if (e.key === 'ArrowLeft' || e.key === 'ArrowDown') { set(Math.max(0, (cur ?? 1) - 1), true); e.preventDefault(); }
+  });
+  function set(i, notify) { cur = i; paint(); if (notify) onChange(cur); }
+  function paint() {
+    cells.forEach((c, i) => {
+      c.classList.toggle('fill', cur !== null && i <= cur);
+      c.classList.toggle('cur', cur === i);
+    });
+    bar.dataset.level = cur === null ? '' : cur === 0 ? '0' : cur <= 3 ? '1' : cur <= 6 ? '2' : '3';
+    bar.setAttribute('aria-valuenow', cur ?? '');
+  }
   paint();
   return { el: wrap, set: (v) => { cur = v; paint(); } };
 }
 
-// Compteur avec - / + et barre d'avancement
-export function counter({ label, value, goal, onChange, onGoal }) {
+// Compteur compact : libellé, nombre / objectif, − et +1, barre d'avancement fine.
+// noGoal : simple compteur sans objectif ni barre.
+export function counter({ label, value, goal, onChange, onGoal, noGoal = false }) {
   let cur = value, g = goal;
-  const count = h('span.cnt-val');
-  const fill = h('i');
-  const bar = h('div.bar', fill);
-  const goalInput = h('input.goal', { type: 'number', inputmode: 'numeric', min: 1, max: 99, value: g, 'aria-label': 'Objectif ' + label });
-  goalInput.addEventListener('change', () => {
-    const n = parseInt(goalInput.value, 10);
-    if (n > 0) { g = n; paint(); onGoal(n); } else goalInput.value = g;
+  const count = h('b.cnt-val');
+  const goalBtn = noGoal ? null : h('button.cnt-goal', { type: 'button', 'aria-label': `Objectif ${label}, modifier` });
+  if (goalBtn) goalBtn.addEventListener('click', () => {
+    const r = prompt(`Objectif « ${label} » par jour :`, String(g));
+    const n = parseInt(r, 10);
+    if (n > 0 && n < 100) { g = n; paint(); onGoal(n); }
   });
-  const minus = h('button.round', { type: 'button', 'aria-label': 'Retirer 1' }, icon('minus'));
-  const plus = h('button.round.primary', { type: 'button', 'aria-label': 'Ajouter 1' }, '+1');
+  const fill = h('i');
+  const bar = noGoal ? null : h('div.bar', fill);
+  const minus = h('button.round', { type: 'button', 'aria-label': `Retirer 1 (${label})` }, icon('minus'));
+  const plus = h('button.round.primary', { type: 'button', 'aria-label': `Ajouter 1 (${label})` }, '+1');
   minus.addEventListener('click', () => { if (cur > 0) { cur--; paint(); onChange(cur); } });
   plus.addEventListener('click', () => { cur++; paint(); onChange(cur); if (navigator.vibrate) navigator.vibrate(15); });
   function paint() {
     count.textContent = cur;
-    const pct = Math.min(100, Math.round(cur / g * 100));
-    fill.style.width = pct + '%';
-    bar.classList.toggle('done', cur >= g);
+    if (goalBtn) goalBtn.textContent = '/ ' + g;
+    if (bar) {
+      fill.style.width = Math.min(100, Math.round(cur / g * 100)) + '%';
+      bar.classList.toggle('done', cur >= g);
+    }
   }
   paint();
-  const el = h('div.counter',
-    h('div.cnt-top', h('span.cnt-label', label), h('span.cnt-num', count, h('span.muted', ' / '), goalInput)),
-    h('div.cnt-row', minus, bar, plus));
+  const el = h('div.counter' + (noGoal ? '.no-goal' : ''),
+    h('div.cnt-line',
+      h('span.cnt-label', label),
+      h('span.cnt-num', count, goalBtn),
+      minus, plus),
+    bar);
   return { el };
 }
 
