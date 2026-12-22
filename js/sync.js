@@ -6,7 +6,7 @@ import { normalizeDay, parseFrDate } from './model.js';
 import { dayToRow, DATA_COL_INDEX } from './text.js';
 import {
   isConfigured, loadToken, hasValidToken, getAccessToken, requestToken, invalidateToken,
-  wasEverConnected, preloadGis,
+  wasEverConnected, preloadGis, rememberAccount,
 } from './google/auth.js';
 import { findSheet, createSheet, readAll, writeAll, AuthError, NotFoundError } from './google/sheets.js';
 
@@ -68,6 +68,7 @@ export async function syncNow({ fromTap = false } = {}) {
       }
       if (!navigator.onLine) { emit({ status: 'offline', message: 'Pas de réseau : envoi dès le retour du réseau' }); return; }
       emit({ status: 'syncing', message: '', manual: false });
+      await rememberAccount();
       await doSync();
       const lastSync = new Date().toISOString();
       await setKV('lastSync', lastSync);

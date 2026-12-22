@@ -1,5 +1,7 @@
 // Petits composants d'interface réutilisables (sans framework).
 
+import { painLevel, PAIN_LEGEND } from './model.js';
+
 // h('div.classe', { attributs, onclick }, enfants...)
 export function h(tag, attrs, ...children) {
   const [name, ...classes] = tag.split('.');
@@ -121,7 +123,8 @@ export function zoneChips(zones, value, cycle, onChange) {
 
 // Échelle 0-10 en barre horizontale : appui ou glissé du doigt sur la barre.
 // Un appui sur la valeur déjà choisie l'efface.
-export function scale(value, onChange, { label } = {}) {
+// levelOf : code couleur (douleur par défaut, sleepLevel pour le sommeil).
+export function scale(value, onChange, { label, levelOf = painLevel } = {}) {
   let cur = value;
   const cells = [];
   const bar = h('div.gauge', {
@@ -175,11 +178,16 @@ export function scale(value, onChange, { label } = {}) {
       c.classList.toggle('fill', cur !== null && i <= cur);
       c.classList.toggle('cur', cur === i);
     });
-    bar.dataset.level = cur === null ? '' : cur === 0 ? '0' : cur <= 3 ? '1' : cur <= 6 ? '2' : '3';
+    bar.dataset.level = levelOf(cur) ?? '';
     bar.setAttribute('aria-valuenow', cur ?? '');
   }
   paint();
   return { el: wrap, set: (v) => { cur = v; paint(); } };
+}
+
+// Légende du code couleur de la douleur
+export function painLegend(...extra) {
+  return h('div.legend', ...PAIN_LEGEND.map((t, i) => h('span.badge.l' + i, t)), ...extra);
 }
 
 // Compteur compact : libellé, nombre / objectif, − et +1, barre d'avancement fine.

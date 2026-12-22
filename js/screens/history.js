@@ -1,11 +1,11 @@
 // Historique : liste des journées saisies, la plus récente en haut.
 import { getAllDays } from '../db.js';
-import { frDateShort, frWeekdayShort, todayISO } from '../model.js';
+import { frDateShort, frWeekdayShort, todayISO, painLevel } from '../model.js';
 import { textC, textD } from '../text.js';
-import { h, icon } from '../ui.js';
+import { h, icon, painLegend } from '../ui.js';
 
 export function levelBadge(label, v) {
-  const cls = v === null || v === undefined ? 'none' : v === 0 ? 'l0' : v <= 3 ? 'l1' : v <= 6 ? 'l2' : 'l3';
+  const cls = painLevel(v) === null ? 'none' : 'l' + painLevel(v);
   return h('span.badge.' + cls, { title: label }, `${label} ${v === null || v === undefined ? '–' : v === 0 ? 'RAS' : v}`);
 }
 
@@ -17,7 +17,7 @@ export async function renderHistory(root) {
   root.replaceChildren(
     h('div.page-head', h('h1', 'Historique'),
       h('label.btn', icon('calendar'), 'Saisir un autre jour', pick)),
-    h('div.legend', h('span.badge.l0', 'RAS'), h('span.badge.l1', '1-3'), h('span.badge.l2', '4-6'), h('span.badge.l3', '7-10')),
+    painLegend(),
   );
 
   if (!days.length) {

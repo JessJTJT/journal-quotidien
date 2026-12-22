@@ -2,7 +2,7 @@
 import {
   ACTIVITY_TYPES, POWER_TYPES, ZONES, ALL_ZONES, PAIN_TYPES, ALL_PAIN_TYPES, TRIGGERS, ALL_TRIGGERS,
   SITTING, POSITIONS, NIGHT_MOMENTS, SIDE_CYCLE,
-  emptyDay, emptyActivity, todayISO, addDays, frDateShort, frWeekday, nightFilled, nightLabel,
+  emptyDay, emptyActivity, todayISO, addDays, frDateShort, frWeekday, nightFilled, nightLabel, sleepLevel,
 } from '../model.js';
 import { getDay, putDay, getSettings, saveSettings, getAllDays } from '../db.js';
 import { notifyChange } from '../sync.js';
@@ -197,12 +197,12 @@ export async function renderToday(root, { date, open } = {}) {
   sNuit.body.append(
     h('div.level-row', rasNuit, nScale.el),
     h('div.sub-label', 'Qualité du sommeil', h('span.hint', ' 0 = très mauvais, 10 = excellent')),
-    scale(n.sommeil, v => { n.sommeil = v; changed(); }, { label: 'Qualité du sommeil' }).el,
+    scale(n.sommeil, v => { n.sommeil = v; changed(); }, { label: 'Qualité du sommeil', levelOf: sleepLevel }).el,
     counter({ label: 'Réveils (douleur)', value: n.reveils ?? 0, noGoal: true, onChange: c => { n.reveils = c; changed(); } }).el,
-    h('div.sub-label', 'Position la plus douloureuse'),
-    chips(POSITIONS, { value: n.pire, cls: 'seg4', onChange: v => { n.pire = v; changed(); } }),
-    h('div.sub-label', 'Position la moins douloureuse'),
-    chips(POSITIONS, { value: n.moins, cls: 'seg4', onChange: v => { n.moins = v; changed(); } }),
+    h('div.sub-label', 'Position la plus douloureuse', h('span.hint', ' plusieurs choix possibles')),
+    chips(POSITIONS, { value: n.pire, multiple: true, cls: 'seg4', onChange: v => { n.pire = inOrder(v); changed(); } }),
+    h('div.sub-label', 'Position la moins douloureuse', h('span.hint', ' plusieurs choix possibles')),
+    chips(POSITIONS, { value: n.moins, multiple: true, cls: 'seg4', onChange: v => { n.moins = inOrder(v); changed(); } }),
     ...zonesBlock(n),
     ...typesBlock(n),
     h('div.sub-label', 'Moment'),
@@ -249,6 +249,9 @@ export async function renderToday(root, { date, open } = {}) {
     requestAnimationFrame(() => sNuit.el.scrollIntoView({ block: 'start' }));
   }
 }
+
+// Positions choisies, rangées dans l'ordre de la liste (et non dans l'ordre des appuis)
+function inOrder(keys) { return POSITIONS.map(p => p.key).filter(k => keys.includes(k)); }
 
 function painSummary(p) {
   const z = zonesText(p.zones, p.zoneAutre);

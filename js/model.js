@@ -70,6 +70,18 @@ export const NIGHT_MOMENTS = [
   { key: 'fin', label: 'Fin de nuit' },
 ];
 
+// ---------- Code couleur : 0 vert foncé, 1 vert clair, 2 jaune, 3 orange, 4 rouge ----------
+const noVal = (v) => v === null || v === undefined || v === '';
+// Douleur / gêne : plus c'est haut, plus c'est rouge.
+export function painLevel(v) {
+  return noVal(v) ? null : v <= 0 ? 0 : v <= 2 ? 1 : v <= 4 ? 2 : v <= 6 ? 3 : 4;
+}
+// Qualité du sommeil : code inversé, rouge à 0 et vert à partir de 8.
+export function sleepLevel(v) {
+  return noVal(v) ? null : v >= 9 ? 0 : v >= 8 ? 1 : v >= 6 ? 2 : v >= 3 ? 3 : 4;
+}
+export const PAIN_LEGEND = ['RAS', '1-2', '3-4', '5-6', '7-10'];
+
 // Cycle d'un appui sur une zone : absente -> D -> G -> D+G -> absente
 export const SIDE_CYCLE = [null, 'D', 'G', 'D+G'];
 
@@ -101,11 +113,14 @@ export function emptyDay(date, settings = DEFAULT_SETTINGS) {
     activites: [],
     assise: null,
     jour: { niveau: null, zones: {}, zoneAutre: '', types: [], typeAutre: '', declencheurs: [], marcheMin: null },
-    nuit: { niveau: null, sommeil: null, reveils: null, pire: null, moins: null, zones: {}, zoneAutre: '', types: [], typeAutre: '', moments: [] },
+    nuit: { niveau: null, sommeil: null, reveils: null, pire: [], moins: [], zones: {}, zoneAutre: '', types: [], typeAutre: '', moments: [] },
     antidouleur: { pris: null, nom: '' },
     note: '',
   };
 }
+
+// Positions : liste (choix multiple). Les anciennes journées contiennent une seule valeur ou null.
+const toList = (x) => Array.isArray(x) ? x : x ? [x] : [];
 
 // Complète un objet partiel (ancienne version, import) avec les champs manquants.
 export function normalizeDay(d, settings) {
@@ -114,7 +129,7 @@ export function normalizeDay(d, settings) {
     ...base, ...d,
     kine: { ...base.kine, ...(d.kine || {}) },
     jour: { ...base.jour, ...(d.jour || {}) },
-    nuit: { ...base.nuit, ...(d.nuit || {}) },
+    nuit: { ...base.nuit, ...(d.nuit || {}), pire: toList(d.nuit && d.nuit.pire), moins: toList(d.nuit && d.nuit.moins) },
     antidouleur: { ...base.antidouleur, ...(d.antidouleur || {}) },
     activites: Array.isArray(d.activites) ? d.activites.map(a => ({ ...emptyActivity(a.type), ...a })) : [],
   };
@@ -127,7 +142,7 @@ export function isEmptyDay(d) {
 
 export function nightFilled(d) {
   const n = d.nuit;
-  return n.niveau !== null || n.sommeil !== null || n.reveils !== null || !!n.pire || !!n.moins;
+  return n.niveau !== null || n.sommeil !== null || n.reveils !== null || n.pire.length > 0 || n.moins.length > 0;
 }
 
 // ---------- Dates ----------

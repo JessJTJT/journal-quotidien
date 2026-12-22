@@ -21,6 +21,8 @@ export function zonesText(zones, autre = '') {
   return list.join(', ');
 }
 const listText = (keys, dict) => (keys || []).map(k => dict[k] ? lower(dict[k].label) : k).join(', ');
+const positionsPhrase = (keys) => keys.map(k => P[k] ? P[k].phrase : k).join(' et ');
+const positionsLabel = (keys) => keys.map(k => P[k] ? P[k].label : k).join(', ');
 // Types cochés + type « autre » en texte libre
 export function typesText(p) {
   const t = listText(p.types, T);
@@ -84,8 +86,8 @@ export function textD(d) {
 
   const n = d.nuit;
   const nx = [];
-  if (n.pire) nx.push(`pire ${P[n.pire].phrase}`);
-  if (n.moins) nx.push(`moins ${P[n.moins].phrase}`);
+  if (n.pire.length) nx.push(`pire ${positionsPhrase(n.pire)}`);
+  if (n.moins.length) nx.push(`moins ${positionsPhrase(n.moins)}`);
   if (n.moments && n.moments.length) nx.push(listText(n.moments, M));
   if (has(n.reveils)) nx.push(`${n.reveils} réveil${n.reveils > 1 ? 's' : ''}`);
   if (has(n.sommeil)) nx.push(`sommeil ${n.sommeil}/10`);
@@ -129,7 +131,7 @@ export function dayToRow(d) {
     d.assise ? S[d.assise].label : '',
     v(d.jour.niveau), zonesText(d.jour.zones, d.jour.zoneAutre), typesText(d.jour), listText(d.jour.declencheurs, TR), v(d.jour.marcheMin),
     v(d.nuit.niveau), v(d.nuit.sommeil), v(d.nuit.reveils),
-    d.nuit.pire ? P[d.nuit.pire].label : '', d.nuit.moins ? P[d.nuit.moins].label : '',
+    positionsLabel(d.nuit.pire), positionsLabel(d.nuit.moins),
     zonesText(d.nuit.zones, d.nuit.zoneAutre), typesText(d.nuit), listText(d.nuit.moments, M),
     d.antidouleur.pris === true ? 'oui' : d.antidouleur.pris === false ? 'non' : '', d.antidouleur.nom,
     d.note, d.updatedAt || '', JSON.stringify(data),

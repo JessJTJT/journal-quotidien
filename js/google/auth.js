@@ -24,6 +24,27 @@ export function hasValidToken() {
 export function getAccessToken() { return hasValidToken() ? token.access_token : null; }
 export async function wasEverConnected() { return !!(await getKV('gconnected')); }
 
+// Adresse du compte Google utilisé : gardée uniquement sur cet appareil, jamais dans le code (public).
+export async function getAccount() { return (await getKV('gaccount')) || ''; }
+
+// Une fois par jeton : demande à Google Drive à quel compte il appartient (droit drive.file suffisant).
+// Sans effet sur la synchro en cas d'échec.
+export async function rememberAccount() {
+  const t = token;
+  if (!t || t.email) return;
+  try {
+    const res = await fetch('https://www.googleapis.com/drive/v3/about?fields=user(emailAddress)', {
+      headers: { Authorization: 'Bearer ' + t.access_token },
+    });
+    if (!res.ok) return;
+    const { user } = await res.json();
+    if (!user || !user.emailAddress || token !== t) return; // déconnexion entre-temps
+    t.email = user.emailAddress;
+    await setKV('gtoken', t);
+    await setKV('gaccount', t.email);
+  } catch { /* réessayé à la prochaine synchro */ }
+}
+
 function loadGis() {
   if (window.google && google.accounts && google.accounts.oauth2) return Promise.resolve();
   if (gisPromise) return gisPromise;
@@ -77,12 +98,14 @@ function initClient() {
 // interactive=false : pas d'écran de choix si l'accès a déjà été donné (la fenêtre s'ouvre et se referme seule).
 export async function requestToken({ interactive = false } = {}) {
   if (!isConfigured()) throw new Error("L'identifiant client Google n'est pas encore renseigné (config.js).");
+  const account = await getAccount();
   await loadGis();
   initClient();
   if (pending) pending.reject(new Error('Demande remplacée'));
   return new Promise((resolve, reject) => {
     pending = { resolve, reject };
-    tokenClient.requestAccessToken({ prompt: interactive ? 'consent' : '' });
+    // login_hint : indique à Google le compte déjà utilisé, pour ne plus avoir à le choisir.
+    tokenClient.requestAccessToken({ prompt: interactive ? 'consent' : '', ...(account ? { login_hint: account } : {}) });
   });
 }
 
@@ -91,6 +114,7 @@ export async function signOut() {
   token = null;
   await setKV('gtoken', null);
   await setKV('gconnected', false);
+  await setKV('gaccount', null); // permet de choisir un autre compte
   if (t) {
     try { await loadGis(); google.accounts.oauth2.revoke(t, () => {}); } catch { /* hors ligne : ignoré */ }
   }

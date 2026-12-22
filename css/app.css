@@ -3,7 +3,9 @@
   --bg: #ffffff; --card: #ffffff; --soft: #f3f8f6; --text: #1c2b27; --muted: #6f817b; --line: #e3ece9;
   --accent: #14a085; --accent-bg: #e3f5f0; --on-accent: #ffffff;
   --ok: #2f9e5b; --ok-bg: #e4f5ea; --warn: #8a5a00; --warn-bg: #fdf0d5; --err: #b3261e; --err-bg: #fbe4e2;
-  --l1: #f3e3a6; --l1t: #5c4700; --l2: #f5bd7a; --l2t: #5a2e00; --l3: #e9837a; --l3t: #4d0d08;
+  /* Code couleur : vert foncé, vert clair, jaune, orange, rouge (fond, texte) */
+  --l0: #23814a; --l0t: #ffffff; --l1: #a8dcae; --l1t: #12401f; --l2: #f7e272; --l2t: #524000;
+  --l3: #f5a352; --l3t: #4f2600; --l4: #cf3f35; --l4t: #ffffff;
   --radius: 12px; --tap: 48px;
   color-scheme: light;
 }
@@ -142,10 +144,11 @@ main { max-width: 640px; margin: 0 auto; padding: 10px 12px 24px; }
   border-right: 1px solid var(--card); transition: background .1s;
 }
 .g-cell:last-child { border-right: 0; }
-.gauge[data-level="0"] .g-cell.fill { background: var(--ok); color: var(--card); }
+.gauge[data-level="0"] .g-cell.fill { background: var(--l0); color: var(--l0t); }
 .gauge[data-level="1"] .g-cell.fill { background: var(--l1); color: var(--l1t); }
 .gauge[data-level="2"] .g-cell.fill { background: var(--l2); color: var(--l2t); }
 .gauge[data-level="3"] .g-cell.fill { background: var(--l3); color: var(--l3t); }
+.gauge[data-level="4"] .g-cell.fill { background: var(--l4); color: var(--l4t); }
 .g-cell.cur { font-weight: 800; font-size: 17px; }
 .g-val {
   min-width: 46px; text-align: center; font-weight: 700; font-size: 17px; padding: 6px 4px; border-radius: 10px;
@@ -197,6 +200,7 @@ section.card { margin: 0; border: 0; border-bottom: 1px solid var(--line); borde
 section.card h2 { color: var(--accent); }
 h1 { color: var(--accent); }
 .set-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; min-height: var(--tap); }
+.account { min-width: 0; overflow-wrap: anywhere; text-align: right; }
 .set-row input { width: 90px; flex: none; }
 .marker-add { display: grid; grid-template-columns: 1fr; gap: 8px; margin-top: 8px; }
 .btn {
@@ -209,7 +213,7 @@ h1 { color: var(--accent); }
 .empty { color: var(--muted); text-align: center; padding: 30px 10px; }
 
 /* Historique */
-.legend { display: flex; gap: 6px; margin-bottom: 10px; font-size: 12px; }
+.legend { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; font-size: 12px; }
 .hist { display: grid; }
 .hist-row {
   display: flex; gap: 12px; padding: 12px 2px; border-bottom: 1px solid var(--line);
@@ -223,10 +227,11 @@ h1 { color: var(--accent); }
 .hist-badges { display: flex; gap: 6px; margin-bottom: 4px; }
 .hist-txt { font-size: 14px; }
 .badge { display: inline-block; padding: 2px 8px; border-radius: 99px; font-size: 12px; font-weight: 600; background: var(--line); color: var(--muted); }
-.badge.l0 { background: var(--ok-bg); color: var(--ok); }
+.badge.l0 { background: var(--l0); color: var(--l0t); }
 .badge.l1 { background: var(--l1); color: var(--l1t); }
 .badge.l2 { background: var(--l2); color: var(--l2t); }
 .badge.l3 { background: var(--l3); color: var(--l3t); }
+.badge.l4 { background: var(--l4); color: var(--l4t); }
 
 /* Courbes */
 .muted { color: var(--muted); }
@@ -259,10 +264,22 @@ h1 { color: var(--accent); }
   display: flex; align-items: center; justify-content: center; height: 28px; border-radius: 6px; font-size: 12px;
   text-decoration: none; color: var(--muted); border: 1px solid var(--line);
 }
-.cal-day.l0 { background: var(--ok-bg); color: var(--ok); border-color: transparent; }
-.cal-day.l1 { background: var(--l1); color: var(--l1t); border-color: transparent; }
-.cal-day.l2 { background: var(--l2); color: var(--l2t); border-color: transparent; }
-.cal-day.l3 { background: var(--l3); color: var(--l3t); border-color: transparent; }
+/* Case coupée en deux : jour à gauche, nuit à droite, numéro au centre */
+.cal-day.split { position: relative; height: 34px; overflow: hidden; }
+.half { flex: 1; align-self: stretch; }
+.half + .half { border-left: 1px solid #fff; }
+.half.none + .half.none { border-left-color: var(--line); }
+.half.l0 { background: var(--l0); }
+.half.l1 { background: var(--l1); }
+.half.l2 { background: var(--l2); }
+.half.l3 { background: var(--l3); }
+.half.l4 { background: var(--l4); }
+.cal-num {
+  position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); min-width: 20px; padding: 0 2px;
+  border-radius: 99px; background: #fff; color: var(--text); font-size: 11px; line-height: 18px; font-weight: 600; text-align: center;
+}
+.cal-key { display: flex; align-items: center; gap: 8px; }
+.cal-key .cal-day { width: 40px; height: 22px; flex: none; }
 .cal-day.out { opacity: .35; }
 .cal-day.future { border-style: dashed; opacity: .4; }
 

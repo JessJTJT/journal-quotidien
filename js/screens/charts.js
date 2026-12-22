@@ -1,9 +1,9 @@
-// Courbes (30/60/90 jours ou tout) et résumé pour un rendez-vous.
+// Courbes (10/30/60 jours ou tout) et résumé pour un rendez-vous.
 // Graphiques dessinés en SVG, sans librairie externe : tout fonctionne hors ligne.
 import { getAllDays, getSettings, getKV, setKV } from '../db.js';
-import { todayISO, addDays, fromISO, frDateShort, frDate, frWeekdayShort } from '../model.js';
+import { todayISO, addDays, fromISO, frDateShort, frDate, frWeekdayShort, painLevel } from '../model.js';
 import { buildSummary } from '../summary.js';
-import { h, icon, toast } from '../ui.js';
+import { h, icon, toast, painLegend } from '../ui.js';
 
 const NS = 'http://www.w3.org/2000/svg';
 function s(tag, attrs = {}, ...kids) {
@@ -18,10 +18,11 @@ const SERIES = [
   { key: 'nuit', label: 'Douleur nuit', color: '#6a4ce2', dash: '1 4', get: d => d.nuit.niveau },
   { key: 'sommeil', label: 'Qualité du sommeil', color: '#257de0', dash: '10 5', get: d => d.nuit.sommeil },
 ];
-const PERIODS = [[30, '30 j'], [60, '60 j'], [90, '90 j'], [0, 'Tout']];
+const PERIODS = [[10, '10 jours'], [30, '30 jours'], [60, '60 jours'], [0, 'Tout']];
 const MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
 const has = (v) => v !== null && v !== undefined && v !== '';
-const levelCls = (v) => !has(v) ? 'none' : v === 0 ? 'l0' : v <= 3 ? 'l1' : v <= 6 ? 'l2' : 'l3';
+const levelCls = (v) => !has(v) ? 'none' : 'l' + painLevel(v);
+const levelText = (v) => !has(v) ? 'non noté' : v === 0 ? 'RAS' : v + ' sur 10';
 const openDay = (date) => { location.hash = '#jour/' + date; };
 
 function datesBetween(start, end) {
@@ -145,7 +146,7 @@ function kineChart(dates, byDate) {
   return h('div', svg, legend, pick.el);
 }
 
-// ---------- Calendrier : douleur de jour ----------
+// ---------- Calendrier : case coupée en deux, jour à gauche et nuit à droite ----------
 function calendar(start, end, byDate) {
   const wrap = h('div.cal');
   const months = [];
@@ -166,10 +167,11 @@ function calendar(start, end, byDate) {
       const date = `${ym}-${String(j).padStart(2, '0')}`;
       if (date > end) { grid.append(h('span.cal-day.future', j)); continue; }
       const d = byDate.get(date);
-      const v = d ? d.jour.niveau : null;
+      const jour = d ? d.jour.niveau : null, nuit = d ? d.nuit.niveau : null;
       const out = date < start ? ' out' : '';
-      grid.append(h('a.cal-day.' + levelCls(v) + out, { href: '#jour/' + date,
-        'aria-label': `${frDate(date)} : ${d ? (has(v) ? (v === 0 ? 'RAS' : v + ' sur 10') : 'niveau non noté') : 'non rempli'}` }, j));
+      grid.append(h('a.cal-day.split' + out, { href: '#jour/' + date,
+        'aria-label': `${frDate(date)} : ${d ? `jour ${levelText(jour)}, nuit ${levelText(nuit)}` : 'non rempli'}` },
+        h('i.half.' + levelCls(jour)), h('i.half.' + levelCls(nuit)), h('b.cal-num', j)));
     }
     wrap.append(h('div.cal-month', h('div.cal-title', `${MOIS[m - 1]} ${y}`), grid));
   }
@@ -207,6 +209,7 @@ export async function renderCharts(root, { arg } = {}) {
   if (arg === 'resume') return renderSummary(root);
   const { days, byDate, settings } = await loadData();
   const prefs = { period: 30, hidden: [], ...((await getKV('chartPrefs')) || {}) };
+  if (!PERIODS.some(([p]) => p === prefs.period)) prefs.period = 30; // ancienne période (90 j)
   const savePrefs = () => setKV('chartPrefs', prefs);
   const end = todayISO();
   const body = h('div');
@@ -249,8 +252,10 @@ export async function renderCharts(root, { arg } = {}) {
         toggles,
         shown.length ? lineChart(dates, byDate, shown, settings.markers || []) : h('p.empty', 'Aucune courbe affichée.')),
       h('section.chart-sec', h('h2', 'Kiné : objectif atteint ?'), kineChart(dates, byDate)),
-      h('section.chart-sec', h('h2', 'Calendrier de la douleur de jour'),
-        h('div.legend', h('span.badge.l0', 'RAS'), h('span.badge.l1', '1-3'), h('span.badge.l2', '4-6'), h('span.badge.l3', '7-10'), h('span.badge', 'non noté')),
+      h('section.chart-sec', h('h2', 'Calendrier de la douleur'),
+        h('p.cal-key.muted.small', h('span.cal-day.split', h('i.half.l1'), h('i.half.l3')),
+          'À gauche : le jour. À droite : la nuit qui suit.'),
+        painLegend(h('span.badge.none', 'non noté')),
         calendar(start, end, byDate)),
       h('section.chart-sec', h('h2', 'Activités par semaine'), weeklyActivities(start, end, byDate)),
       h('p.muted.small.center', 'Touchez un jour pour voir le détail et ouvrir la journée.'),

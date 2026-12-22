@@ -72,8 +72,8 @@ export function buildSummary({ start, end, days, nbDays, markers = [] }) {
   const mom = tally(), pire = tally(), moins = tally();
   for (const d of days) {
     for (const k of d.nuit.moments || []) mom.add(M[k] ? lower(M[k].label) : k);
-    if (d.nuit.pire) pire.add(P[d.nuit.pire] ? lower(P[d.nuit.pire].label) : d.nuit.pire);
-    if (d.nuit.moins) moins.add(P[d.nuit.moins] ? lower(P[d.nuit.moins].label) : d.nuit.moins);
+    for (const k of d.nuit.pire) pire.add(P[k] ? lower(P[k].label) : k);
+    for (const k of d.nuit.moins) moins.add(P[k] ? lower(P[k].label) : k);
   }
   if (mom.size()) L.push(`Moments : ${mom.text()}`);
   if (pire.size()) L.push(`Position la plus douloureuse : ${pire.text()}`);

@@ -2,7 +2,7 @@
 import { getSettings, saveSettings, getAllDays } from '../db.js';
 import { exportCSV, exportJSON, importJSON } from '../export.js';
 import { notifyChange, onSyncState, syncNow, forgetSheet } from '../sync.js';
-import { isConfigured, wasEverConnected, signOut } from '../google/auth.js';
+import { isConfigured, wasEverConnected, signOut, getAccount } from '../google/auth.js';
 import { sheetUrl } from '../google/sheets.js';
 import { getKV, clearAll } from '../db.js';
 import { SHEET_TITLE } from '../../config.js';
@@ -31,9 +31,11 @@ async function googleCard() {
     }
     const connected = await wasEverConnected();
     const sheetId = await getKV('sheetId');
+    const account = await getAccount();
     const tap = (fn) => async () => { try { await fn(); } catch (e) { toast(e.message || 'Action impossible'); } };
     const kids = [h('h2', 'Google Sheets'),
       h('div.set-row', h('span', 'État'), h('b', STATUS_TEXT[st.status] || st.status)),
+      connected && account ? h('div.set-row', h('span', 'Compte utilisé'), h('span.account', account)) : null,
       st.message && st.status !== 'ok' ? h('p.hint', st.message) : null,
       h('div.set-row', h('span', "Journées en attente d'envoi"), h('b', String(st.pending))),
       st.lastSync ? h('div.set-row', h('span', 'Dernière synchro'), h('span', new Date(st.lastSync).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' }))) : null,
@@ -59,6 +61,7 @@ async function googleCard() {
           location.reload();
         }) }, 'Se déconnecter de Google'));
     }
+    if (connected && account) btns.append(h('p.hint', 'Pour utiliser un autre compte Google, déconnectez-vous puis reconnectez-vous.'));
     kids.push(btns);
     card.replaceChildren(...kids.filter(Boolean));
   };
